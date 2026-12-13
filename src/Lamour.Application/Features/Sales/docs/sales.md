@@ -800,3 +800,34 @@ không `AdjustQuantityAsync` âm / `UpdateAsync` product, warning chứa tên SP
 trừ kho + warning null; Update đơn `Normal` dòng mới thiếu → hoàn kho cũ + `Held` + không trừ mới; Confirm `Held`/`Draft` thiếu
 tồn → vẫn `Held`, không trừ kho; Confirm đủ tồn / đã `Normal` giữ như cũ; SP ngưng KD / không tồn tại / thiếu Kho vẫn
 `DomainException`. Đã kiểm tra test Create thiếu tồn đỏ khi đưa lại `throw` cũ.
+
+## Update — 2026-12-02: `GET /report` ("Sổ chi tiết bán hàng") gộp hàng bán bị trả lại + bộ cột doanh số/chiết khấu/trả lại
+
+Theo yêu cầu khớp "Sổ chi tiết bán hàng" của MISA. **Thay đổi contract (chỉ THÊM field, không bỏ field cũ):**
+
+- `SalesOrderReportLineDto` thêm 5 field: `is_return` (bool), `sales_amount`, `discount_amount`, `return_quantity`, `return_value`.
+- `GetSalesOrderReportUseCase` giờ inject thêm `ISalesReturnRepository` (đã đăng ký DI sẵn, không cần sửa `Program.cs`) và
+  gọi `GetReportLinesAsync` của trả lại với CÙNG filter → mỗi `SalesReturnLine` thành **1 hàng riêng** `is_return = true`.
+  Kết quả sắp theo `accounting_date` giảm dần (cùng ngày: dòng bán đứng trước dòng trả lại).
+- Không đổi route, không migration.
+
+| Field | Dòng bán | Dòng trả lại |
+|---|---|---|
+| `quantity` | SL bán | 0 |
+| `sales_amount` (Doanh số bán) | `Quantity × UnitPrice`; dòng `IsAmountManual` → lấy thẳng `Amount` | 0 |
+| `discount_amount` (Chiết khấu) | `Quantity × UnitPrice × DiscountRate / 100`; dòng `IsAmountManual` → 0 | **âm**: `−DiscountAmount` của dòng trả lại (chiết khấu đã cấp được hoàn lại) |
+| `return_quantity` | 0 | SL trả |
+| `return_value` (Giá trị trả lại) | 0 | `SalesReturnLine.Amount` (gộp, trước chiết khấu) |
+| `order_id` | Id `SalesOrder` | **Id chứng từ TRẢ LẠI** — client không mở popup Chứng từ bán hàng cho dòng này |
+
+Công thức GIỐNG HỆT `GetSalesOrderSummaryReportUseCase` nên `Σ sales_amount − Σ discount_amount − Σ return_value` của sổ chi
+tiết = "Doanh thu thuần" của báo cáo tổng hợp cùng bộ lọc (đã có test đối chiếu). Giải quyết "Known gap" ghi ở mục 2026-07-31 phía trên.
+
+Giữ nguyên cách lọc cũ: không lọc theo `Status` (cả bán lẫn trả lại), lọc ngày theo `AccountingDate`.
+"Giá trị giảm giá" (giảm giá riêng, khác chiết khấu) vẫn KHÔNG được model trong domain → client luôn hiển thị 0.
+Các field cũ (`amount`, `tax_rate`, `tax_amount`, `discount_rate`...) vẫn trả để tương thích; dòng trả lại có `amount = 0`, `tax_amount = 0`.
+
+**Test:** `tests/Lamour.Application.Tests/Features/Sales/UseCases/GetSalesOrderReportUseCaseTests.cs` (5 test): dòng bán điền
+đúng Doanh số/Chiết khấu (ví dụ MISA 3 × 1.400.000, CK 40% → 4.200.000 / 1.680.000); dòng trả lại thành hàng riêng với CK âm;
+tổng đối chiếu doanh thu thuần; dòng thủ công (Cọc/Trừ cọc); thứ tự theo ngày giảm dần xuyên bán/trả lại. `dotnet test` 82/82 pass.
+

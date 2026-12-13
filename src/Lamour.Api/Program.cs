@@ -256,6 +256,8 @@ builder.Services.AddScoped<Lamour.Application.Features.Accounting.UseCases.ISetP
                            Lamour.Application.Features.Accounting.UseCases.SetPaymentTreoUseCase>();
 
 // ── WarehouseReceipts DI ──────────────────────────────────────────────────────
+builder.Services.AddScoped<Lamour.Application.Features.WarehouseReceipts.UseCases.IImportOpeningStockUseCase,
+                           Lamour.Infrastructure.UseCases.ImportOpeningStockUseCase>();
 builder.Services.AddScoped<Lamour.Application.Features.WarehouseReceipts.Repositories.IWarehouseReceiptRepository,
                            Lamour.Infrastructure.Repositories.WarehouseReceiptRepository>();
 builder.Services.AddScoped<Lamour.Application.Features.WarehouseReceipts.UseCases.ICreateWarehouseReceiptUseCase,

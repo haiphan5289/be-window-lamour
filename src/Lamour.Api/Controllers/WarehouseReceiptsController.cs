@@ -18,6 +18,7 @@ public class WarehouseReceiptsController : ControllerBase
     private readonly IUnconfirmWarehouseReceiptUseCase _unconfirm;
     private readonly IDeleteWarehouseReceiptUseCase  _delete;
     private readonly IGetNextWarehouseReceiptNumberUseCase _getNextNumber;
+    private readonly IImportOpeningStockUseCase _importOpeningStock;
 
     public WarehouseReceiptsController(
         IGetWarehouseReceiptsUseCase getAll,
@@ -27,7 +28,8 @@ public class WarehouseReceiptsController : ControllerBase
         IUpdateWarehouseReceiptUseCase update,
         IUnconfirmWarehouseReceiptUseCase unconfirm,
         IDeleteWarehouseReceiptUseCase delete,
-        IGetNextWarehouseReceiptNumberUseCase getNextNumber)
+        IGetNextWarehouseReceiptNumberUseCase getNextNumber,
+        IImportOpeningStockUseCase importOpeningStock)
     {
         _getAll    = getAll;
         _getById   = getById;
@@ -37,6 +39,7 @@ public class WarehouseReceiptsController : ControllerBase
         _unconfirm = unconfirm;
         _delete    = delete;
         _getNextNumber = getNextNumber;
+        _importOpeningStock = importOpeningStock;
     }
 
     [HttpGet]
@@ -67,6 +70,19 @@ public class WarehouseReceiptsController : ControllerBase
     {
         var result = await _create.ExecuteAsync(request, ct);
         return Created($"/api/v1/warehouse-receipts/{result.Id}", result);
+    }
+
+    // Nhập tồn kho đầu kỳ từ file "Tổng hợp tồn kho" của MISA. apply=false chỉ xem trước.
+    [HttpPost("import-opening-stock")]
+    public async Task<IActionResult> ImportOpeningStock(
+        IFormFile file, [FromForm] DateOnly cutoff_date, [FromForm] bool apply, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { message = "File không được để trống." });
+
+        using var stream = file.OpenReadStream();
+        var result = await _importOpeningStock.ExecuteAsync(stream, cutoff_date, apply, ct);
+        return Ok(result);
     }
 
     [HttpPost("{id:int}/confirm")]

@@ -465,3 +465,14 @@ public class CreateWarehouseReceiptLineDto  // mới 2026-08-15: 7 field thống
 - **Lưu ý**: số XK cấp ở BE lúc tạo đơn (race giữa 2 request đồng thời bị unique index chặn, giống `GetNextCodeNumberAsync` cũ). WPF **không đổi** — chỉ hiển thị chuỗi BE trả về. Tìm theo số BH ở màn Kho không còn khớp (hiện số XK).
 - Test: `GetWarehouseTransactionsUseCaseTests` (3), `CreateSalesOrderExportNumberTests` (2) — tổng 63/63 pass.
 
+
+## Nhập tồn kho đầu kỳ từ file MISA (2026-12-13)
+
+`POST /api/v1/warehouse-receipts/import-opening-stock` (multipart: `file`, `cutoff_date`, `apply`) — `Infrastructure/UseCases/ImportOpeningStockUseCase.cs`.
+
+- Đọc thẳng file "TỔNG HỢP TỒN KHO" của MISA (`.xlsx`): dòng `Tên kho : X (n)`, cột B Mã hàng, C Tên hàng, E Số lượng cuối kỳ, F Giá trị.
+- `apply=false`: chỉ xem trước. `apply=true`: còn lỗi thì không ghi gì.
+- Đưa tồn từng kho về đúng số trong file **tại ngày chốt**: chỉ nhập phần thiếu (`delta > 0`), mỗi kho 1 phiếu nhập loại "Khác" đã ghi sổ, Nợ 1561 / Có 411. Nhập lại cùng file không cộng đôi.
+- Đơn giá = giá trị/số lượng trong file; giá trị 0 thì lấy giá vốn hàng hóa.
+- Lỗi chặn: thiếu kho, thiếu mã, khác tên, ngưng kinh doanh, mã lặp, số lượng không phải số nguyên không âm. Tồn nhiều hơn file chỉ cảnh báo.
+- Hai phiếu ghi lần lượt (không chung transaction); nếu phiếu sau lỗi, nhập lại file sẽ chỉ bù phần thiếu. Phiếu lỗi ghi sổ còn ở trạng thái nháp cần xóa tay.

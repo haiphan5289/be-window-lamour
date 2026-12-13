@@ -25,4 +25,19 @@ public class SalesOrderReportLineDto
     [JsonPropertyName("amount")]           public decimal  Amount          { get; set; }
     [JsonPropertyName("tax_rate")]         public decimal  TaxRate         { get; set; }
     [JsonPropertyName("tax_amount")]       public decimal  TaxAmount       { get; set; }
+
+    // 2026-12-02: bộ cột mới khớp "Sổ chi tiết bán hàng" của MISA. Công thức GIỐNG HỆT
+    // GetSalesOrderSummaryReportUseCase để tổng sổ chi tiết khớp báo cáo tổng hợp:
+    //  - SalesAmount    = Quantity × UnitPrice (dòng thủ công IsAmountManual: lấy thẳng Amount)
+    //  - DiscountAmount = SalesAmount × DiscountRate / 100 (dòng thủ công: 0); dòng TRẢ LẠI mang
+    //                     giá trị ÂM (chiết khấu đã cấp được hoàn lại)
+    //  - ReturnQuantity / ReturnValue chỉ có ở dòng trả lại (IsReturn = true), ReturnValue là giá trị
+    //    gộp trước chiết khấu (SalesReturnLine.Amount).
+    // Dòng trả lại: Quantity = 0, SalesAmount = 0; OrderId là Id của chứng từ TRẢ LẠI (không phải
+    // SalesOrder) nên client không mở popup Chứng từ bán hàng cho dòng này.
+    [JsonPropertyName("is_return")]        public bool     IsReturn        { get; set; }
+    [JsonPropertyName("sales_amount")]     public decimal  SalesAmount     { get; set; }
+    [JsonPropertyName("discount_amount")]  public decimal  DiscountAmount  { get; set; }
+    [JsonPropertyName("return_quantity")]  public int      ReturnQuantity  { get; set; }
+    [JsonPropertyName("return_value")]     public decimal  ReturnValue     { get; set; }
 }
