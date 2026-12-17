@@ -9,6 +9,7 @@ namespace Lamour.Api.Controllers;
 [ApiController]
 [Route("api/v1/sales-orders")]
 [Authorize]
+[Lamour.Api.Filters.BroadcastStockChanged]
 public class SalesOrdersController : ControllerBase
 {
     private readonly IGetSalesOrdersUseCase         _getAll;

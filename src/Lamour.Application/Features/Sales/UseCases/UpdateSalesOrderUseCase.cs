@@ -55,7 +55,7 @@ public class UpdateSalesOrderUseCase : IUpdateSalesOrderUseCase
             // Restore stock from old lines — chỉ khi đơn cũ đã Normal (đã từng trừ kho thật).
             if (!stockNotCurrentlyDeducted)
             {
-                foreach (var oldLine in order.Lines.Where(l => !l.IsPromotion))
+                foreach (var oldLine in order.Lines)
                 {
                     var product = await _productRepo.GetByIdTrackedAsync(oldLine.ProductId, ct);
                     if (product is not null && product.IsDepositProduct)
@@ -76,13 +76,15 @@ public class UpdateSalesOrderUseCase : IUpdateSalesOrderUseCase
             // 2026-09-11: dòng nào thật sự cần trừ kho được gom lại đây để trừ kho THẬT ở pass 2 sau
             // khi toàn bộ dòng đã qua validate đủ tồn — mirror CreateSalesOrderUseCase cùng ngày.
             var stockLines = new List<(int ProductId, int WarehouseId, int Quantity, Product Product)>();
+            // Cộng dồn theo (hàng, kho) — xem CreateSalesOrderUseCase.
+            var requested = new Dictionary<(int ProductId, int WarehouseId), int>();
             foreach (var dto in request.Lines)
             {
                 // Tracked — Cất (Update) giờ trừ tồn kho ngay (xem stockLines/pass 2 bên dưới).
                 var product = await _productRepo.GetByIdTrackedAsync(dto.ProductId, ct);
                 if (product is null)
                     throw new DomainException($"Sản phẩm với id {dto.ProductId} không tồn tại.");
-                if (!dto.IsPromotion && !product.IsDepositProduct)
+                if (!product.IsDepositProduct)
                 {
                     // Validate Kho tồn tại — cùng lý do CreateSalesOrderUseCase (tránh FK vi phạm
                     // rơi xuống DbUpdateException 500 chung chung).
@@ -91,8 +93,11 @@ public class UpdateSalesOrderUseCase : IUpdateSalesOrderUseCase
                         throw new DomainException($"Vui lòng chọn Kho cho hàng hóa '{product.Name}'.");
 
                     var availableQty = await _stockRepo.GetQuantityAsync(dto.ProductId, dto.WarehouseId, ct);
-                    if (availableQty < dto.Quantity)
-                        stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {dto.Quantity}");
+                    var key = (dto.ProductId, dto.WarehouseId);
+                    var totalQty = requested.GetValueOrDefault(key) + dto.Quantity;
+                    requested[key] = totalQty;
+                    if (availableQty < totalQty)
+                        stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {totalQty}");
                     else
                         stockLines.Add((dto.ProductId, dto.WarehouseId, dto.Quantity, product));
                 }

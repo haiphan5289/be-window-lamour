@@ -59,7 +59,7 @@ public class InventoryRepository : IInventoryRepository
 
         var salesRows = await _db.SalesOrderLines
             .AsNoTracking()
-            .Where(l => !l.IsPromotion
+            .Where(l => l.SalesOrder.Status == SalesOrderStatus.Normal
                      && l.SalesOrder.AccountingDate >= fromUtc
                      && l.SalesOrder.AccountingDate <  toUtc
                      && (!hasWarehouseFilter || (l.WarehouseId.HasValue && warehouseIds!.Contains(l.WarehouseId.Value))))
@@ -85,7 +85,8 @@ public class InventoryRepository : IInventoryRepository
 
         var returnRows = await _db.SalesReturnLines
             .AsNoTracking()
-            .Where(l => l.SalesReturn.AccountingDate >= fromUtc
+            .Where(l => l.SalesReturn.Status == SalesReturnStatus.Confirmed
+                     && l.SalesReturn.AccountingDate >= fromUtc
                      && l.SalesReturn.AccountingDate <  toUtc
                      && !pnDocumentNumbers.Contains(l.SalesReturn.DocumentNumber)
                      && (!hasWarehouseFilter || warehouseIds!.Contains(l.WarehouseId)))
@@ -152,8 +153,8 @@ public class InventoryRepository : IInventoryRepository
         var exports = await _db.SalesOrderLines
             .AsNoTracking()
             .Where(l => l.ProductId == productId
-                     && !l.IsPromotion
                      && l.WarehouseId.HasValue
+                     && l.SalesOrder.Status == SalesOrderStatus.Normal
                      && l.SalesOrder.AccountingDate >= fromUtc
                      && l.SalesOrder.AccountingDate <  toUtc
                      && (!hasWarehouseFilter || warehouseIds!.Contains(l.WarehouseId.Value)))
@@ -175,6 +176,7 @@ public class InventoryRepository : IInventoryRepository
         var returns = await _db.SalesReturnLines
             .AsNoTracking()
             .Where(l => l.ProductId == productId
+                     && l.SalesReturn.Status == SalesReturnStatus.Confirmed
                      && l.SalesReturn.AccountingDate >= fromUtc
                      && l.SalesReturn.AccountingDate <  toUtc
                      && (!hasWarehouseFilter || warehouseIds!.Contains(l.WarehouseId)))
@@ -260,8 +262,8 @@ public class InventoryRepository : IInventoryRepository
 
         var salesRows = await _db.SalesOrderLines
             .AsNoTracking()
-            .Where(l => !l.IsPromotion
-                     && l.WarehouseId.HasValue
+            .Where(l => l.WarehouseId.HasValue
+                     && l.SalesOrder.Status == SalesOrderStatus.Normal
                      && l.SalesOrder.AccountingDate >= fromUtc
                      && l.SalesOrder.AccountingDate <  toUtc
                      && (!hasWarehouseFilter || warehouseIds!.Contains(l.WarehouseId.Value)))
@@ -284,7 +286,8 @@ public class InventoryRepository : IInventoryRepository
 
         var returnRows = await _db.SalesReturnLines
             .AsNoTracking()
-            .Where(l => l.SalesReturn.AccountingDate >= fromUtc
+            .Where(l => l.SalesReturn.Status == SalesReturnStatus.Confirmed
+                     && l.SalesReturn.AccountingDate >= fromUtc
                      && l.SalesReturn.AccountingDate <  toUtc
                      && !pnDocumentNumbers.Contains(l.SalesReturn.DocumentNumber)
                      && (!hasWarehouseFilter || warehouseIds!.Contains(l.WarehouseId)))

@@ -58,7 +58,7 @@
 | Ghi sổ (Confirm, 2026-09-10) | Trừ `StockQuantity` cho mỗi line (two-pass validate đủ tồn trước) — cho phép từ `Held` **hoặc** `Draft`; chặn nếu đã `Normal` |
 | Bỏ ghi (Unconfirm) | Hoàn `StockQuantity` cho mỗi line (**cộng lại**, không kiểm tra đủ tồn — đổi 2026-10-08, xem changelog cuối file) — chỉ cho phép khi đang `Normal`; chuyển về `Draft` |
 | Sửa/Xóa đơn (2026-09-10) | **Không bị chặn theo trạng thái ở BE** — cho phép ở mọi status, chỉ tự động hoàn tác tồn kho nếu đơn đang `Normal` trước khi thao tác. WPF tự giới hạn thêm ở UI |
-| Line khuyến mại | `IsPromotion = true` → không trừ/hoàn tồn kho |
+| Line khuyến mại | `IsPromotion = true` → giá/CK/thuế = 0, nhưng **trừ/hoàn tồn kho như hàng bán** và nằm trong Xuất kho (đổi 2026-12-17, khớp MISA). Kiểm tra đủ tồn theo tổng từng (hàng, kho) trong đơn |
 | Tỷ lệ chiết khấu | `DiscountRate` (0–100%) per line — BE clamp `Math.Max(0, Math.Min(100, dto.DiscountRate))` |
 | Tính Thành tiền | `Amount = Quantity × UnitPrice × (1 − DiscountRate / 100)` — BE tính server-side, bỏ qua `amount` từ client, **trừ khi** `is_amount_manual = true` (xem rule "Thành tiền thủ công" bên dưới) |
 | Thành tiền thủ công (2026-08-04) | `SalesOrderLineDto.IsAmountManual` (bool) — nếu `true` và dòng không phải khuyến mại: BE dùng thẳng `dto.Amount` do client gửi thay vì tự tính từ `Quantity × UnitPrice × (1 − DiscountRate/100)`; validate `Amount >= 0` (`DomainException` nếu âm). `UnitPrice`/`DiscountRate` vẫn được lưu như bình thường (chỉ dùng để hiển thị/tham khảo, không dùng để tính `Amount` khi ở chế độ thủ công). `TaxAmount = Amount × TaxRate / 100` vẫn tính như cũ dựa trên `Amount` cuối cùng (dù thủ công hay auto-calc) |
@@ -335,7 +335,7 @@ var stockErrors = new List<string>();
 foreach (var dto in request.Lines)
 {
     var product = await _productRepo.GetByIdAsync(dto.ProductId, ct);
-    if (!dto.IsPromotion && product.StockQuantity < dto.Quantity)
+    if (product.StockQuantity < dto.Quantity)
         stockErrors.Add($"• {product.Name}: có {product.StockQuantity}, cần {dto.Quantity}");
 }
 if (stockErrors.Count > 0)
@@ -566,7 +566,7 @@ Column added: `sales_orders.customer_address_override character varying(500)` (n
 - [ ] Create: `lines` rỗng → `DomainException`
 - [ ] Create: `product_id` không tồn tại → `DomainException`
 - [ ] Create: sản phẩm ngưng kinh doanh → `DomainException`
-- [ ] Create: `is_promotion = true` → tồn kho không thay đổi
+- [ ] Create: `is_promotion = true` → tồn kho giảm đúng số lượng
 - [ ] Create: `is_promotion = false` → tồn kho giảm đúng số lượng
 - [ ] Create: 2 sản phẩm không đủ kho → message gom cả 2 lỗi
 - [ ] Create: lỗi giữa transaction → rollback, không có gì thay đổi trong DB

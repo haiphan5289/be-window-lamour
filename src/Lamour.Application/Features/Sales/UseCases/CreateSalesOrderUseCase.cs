@@ -51,6 +51,8 @@ public class CreateSalesOrderUseCase : ICreateSalesOrderUseCase
         // để trừ kho THẬT ở pass 2 (sau khi toàn bộ dòng đã qua validate đủ tồn) — mirror two-pass
         // pattern của ConfirmSalesOrderUseCase (vẫn giữ), tránh trừ dở dang nếu 1 dòng sau đó lỗi.
         var stockLines = new List<(int ProductId, int WarehouseId, int Quantity, Product Product)>();
+        // Cộng dồn theo (hàng, kho): 1 mã có thể vừa bán vừa tặng trong cùng đơn, kiểm từng dòng sẽ lọt.
+        var requested = new Dictionary<(int ProductId, int WarehouseId), int>();
         foreach (var dto in request.Lines)
         {
             // Tracked — Cất giờ trừ tồn kho ngay (xem stockLines/pass 2 bên dưới), cần entity
@@ -60,7 +62,8 @@ public class CreateSalesOrderUseCase : ICreateSalesOrderUseCase
                 throw new DomainException($"Sản phẩm với id {dto.ProductId} không tồn tại.");
             if (!product.IsActive)
                 throw new DomainException($"Hàng hóa '{product.Name}' đã ngưng kinh doanh.");
-            if (!dto.IsPromotion && !product.IsDepositProduct)
+            // Hàng khuyến mại xuất kho thật như hàng bán, chỉ khác giá = 0.
+            if (!product.IsDepositProduct)
             {
                 // Validate Kho tồn tại — thiếu bước này khiến "warehouse_id" (FK thật tới bảng
                 // warehouses) nhận giá trị không hợp lệ từ client rơi thẳng xuống DbUpdateException
@@ -70,8 +73,11 @@ public class CreateSalesOrderUseCase : ICreateSalesOrderUseCase
                     throw new DomainException($"Vui lòng chọn Kho cho hàng hóa '{product.Name}'.");
 
                 var availableQty = await _stockRepo.GetQuantityAsync(dto.ProductId, dto.WarehouseId, ct);
-                if (availableQty < dto.Quantity)
-                    stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {dto.Quantity}");
+                var key = (dto.ProductId, dto.WarehouseId);
+                var totalQty = requested.GetValueOrDefault(key) + dto.Quantity;
+                requested[key] = totalQty;
+                if (availableQty < totalQty)
+                    stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {totalQty}");
                 else
                     stockLines.Add((dto.ProductId, dto.WarehouseId, dto.Quantity, product));
             }

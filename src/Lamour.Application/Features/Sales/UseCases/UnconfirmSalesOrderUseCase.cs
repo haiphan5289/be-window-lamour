@@ -51,7 +51,7 @@ public class UnconfirmSalesOrderUseCase : IUnconfirmSalesOrderUseCase
             // (hàng bán ra được trả về kho) nên không thể thiếu hàng — trước đây có guard
             // `StockQuantity < line.Quantity` chép từ UnconfirmSalesReturnUseCase (nơi bỏ ghi TRỪ tồn,
             // guard đó mới đúng), khiến đơn bán gần hết hàng không bỏ ghi được dù cộng thêm là an toàn.
-            foreach (var line in order.Lines.Where(l => !l.IsPromotion))
+            foreach (var line in order.Lines)
             {
                 var product = await _productRepo.GetByIdTrackedAsync(line.ProductId, ct);
                 if (product is not null && product.IsDepositProduct)

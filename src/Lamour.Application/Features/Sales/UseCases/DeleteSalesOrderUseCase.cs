@@ -38,13 +38,13 @@ public class DeleteSalesOrderUseCase : IDeleteSalesOrderUseCase
         await _uow.BeginAsync(ct);
         try
         {
-            // Restore stock for non-promotion lines — CHỈ khi đơn đang Normal (đã từng trừ kho
+            // Restore stock (kể cả dòng khuyến mại) — CHỈ khi đơn đang Normal (đã từng trừ kho
             // thật lúc Create/Update). Đơn đang Treo chưa từng trừ kho (xem HoldSalesOrderUseCase/
             // CreateSalesOrderUseCase — 2026-09-01) nên xóa 1 đơn Treo không cần hoàn tác gì, hoàn
             // vô điều kiện như trước sẽ cộng dư tồn kho không có thật.
             if (order.Status == SalesOrderStatus.Normal)
             {
-                foreach (var line in order.Lines.Where(l => !l.IsPromotion))
+                foreach (var line in order.Lines)
                 {
                     var product = await _productRepo.GetByIdTrackedAsync(line.ProductId, ct);
                     if (product is not null && product.IsDepositProduct)

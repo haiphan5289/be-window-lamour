@@ -472,7 +472,21 @@ public class CreateWarehouseReceiptLineDto  // mới 2026-08-15: 7 field thống
 
 - Đọc thẳng file "TỔNG HỢP TỒN KHO" của MISA (`.xlsx`): dòng `Tên kho : X (n)`, cột B Mã hàng, C Tên hàng, E Số lượng cuối kỳ, F Giá trị.
 - `apply=false`: chỉ xem trước. `apply=true`: còn lỗi thì không ghi gì.
-- Đưa tồn từng kho về đúng số trong file **tại ngày chốt**: chỉ nhập phần thiếu (`delta > 0`), mỗi kho 1 phiếu nhập loại "Khác" đã ghi sổ, Nợ 1561 / Có 411. Nhập lại cùng file không cộng đôi.
+- Đưa tồn từng kho về đúng số trong file **tại ngày chốt**: nhập phần thiếu (`delta > 0`) bằng phiếu nhập loại "Khác" đã ghi sổ, Nợ 1561 / Có 411; phần thừa (`delta < 0`, **cập nhật 2026-12-15**) bằng phiếu "Điều chỉnh giảm tồn đầu kỳ" riêng (số lượng và thành tiền âm, cùng TK). Mỗi kho tối đa 2 phiếu. Nhập lại cùng file không cộng đôi.
 - Đơn giá = giá trị/số lượng trong file; giá trị 0 thì lấy giá vốn hàng hóa.
-- Lỗi chặn: thiếu kho, thiếu mã, khác tên, ngưng kinh doanh, mã lặp, số lượng không phải số nguyên không âm. Tồn nhiều hơn file chỉ cảnh báo.
+- Lỗi chặn: thiếu kho, thiếu mã, khác tên, ngưng kinh doanh, mã lặp, số lượng không phải số nguyên không âm. Tồn nhiều hơn file không còn cảnh báo — được giảm về đúng file.
 - Hai phiếu ghi lần lượt (không chung transaction); nếu phiếu sau lỗi, nhập lại file sẽ chỉ bù phần thiếu. Phiếu lỗi ghi sổ còn ở trạng thái nháp cần xóa tay.
+
+## Update — 2026-12-17: hàng khuyến mại trừ tồn kho
+
+- Dòng `is_promotion` của chứng từ bán hàng trừ/hoàn tồn như hàng bán, và được tính trong Xuất kho (Tổng hợp tồn kho), Sổ chi tiết vật tư, phiếu xuất ở màn Kho.
+- Kiểm tra đủ tồn theo tổng từng (hàng, kho) trong đơn.
+- Dữ liệu cũ: `deploy/backfill-km-stock.sql` trừ bù KM của đơn đã ghi sổ sau ngày chốt tồn kho (có chế độ xem trước, chỉ chạy thật 1 lần).
+
+## Fix — 2026-12-17: báo cáo tồn kho chỉ tính chứng từ đã ghi sổ
+
+Xuất kho (Tổng hợp tồn kho), Sổ chi tiết vật tư và tồn tại ngày chốt khi import chỉ tính chứng từ bán hàng `Normal` và hàng bán trả lại `Confirmed`. Chứng từ Treo/Nháp chưa đụng tồn kho nên không được tính.
+
+## Update — 2026-12-17: báo realtime khi tồn kho đổi
+
+`[BroadcastStockChanged]` (`Lamour.Api/Filters`) gắn trên `SalesOrders`, `SalesReturns`, `WarehouseReceipts` controller: sau mỗi request không phải GET sẽ bắn SignalR `ProductsBulkChanged`. WPF đã nghe sẵn event này và xoá cache sản phẩm, nên các máy khác thấy SL tồn mới. Controller mới nào làm đổi tồn kho thì gắn thêm attribute này.

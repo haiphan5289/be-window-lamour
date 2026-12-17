@@ -12,8 +12,8 @@ namespace Lamour.Infrastructure.Licensing;
 public class LicenseService : ILicenseService
 {
     // Ngày hết hạn CỐ ĐỊNH trong build (UTC). Đổi giá trị này rồi publish lại mỗi lần cấp/gia hạn cho khách.
-    // 2027-03-03 23:59:59 giờ Việt Nam (UTC+7) = 2027-03-03 16:59:59 UTC.
-    public static readonly DateTime ExpiresAtUtc = new(2027, 3, 3, 16, 59, 59, DateTimeKind.Utc);
+    // 2027-03-17 23:59:59 giờ Việt Nam (UTC+7) = 2027-03-17 16:59:59 UTC.
+    public static readonly DateTime ExpiresAtUtc = new(2027, 3, 17, 16, 59, 59, DateTimeKind.Utc);
 
     private const string LastSeenKey = "license_last_seen_utc";
     private static readonly TimeSpan PersistInterval = TimeSpan.FromMinutes(1);

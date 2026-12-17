@@ -129,7 +129,7 @@ public class GetWarehouseTransactionsUseCase : IGetWarehouseTransactionsUseCase
         IsPosted           = o.Status == SalesOrderStatus.Normal,
         LedgerDate         = o.CreatedAt,
         DocumentTypeLabel  = "Xuất kho bán hàng",
-        Lines = o.Lines.Where(l => !l.IsPromotion && l.WarehouseId.HasValue).Select(l =>
+        Lines = o.Lines.Where(l => l.WarehouseId.HasValue).Select(l =>
         {
             products.TryGetValue(l.ProductId, out var product);
             warehouses.TryGetValue(l.WarehouseId!.Value, out var warehouse);

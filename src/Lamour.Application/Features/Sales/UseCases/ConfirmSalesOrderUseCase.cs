@@ -52,14 +52,18 @@ public class ConfirmSalesOrderUseCase : IConfirmSalesOrderUseCase
             // Validate ALL lines trước (two-pass) — mirror UnconfirmSalesOrderUseCase/
             // HoldSalesOrderUseCase — tránh trừ kho dở dang nếu 1 dòng nào đó không đủ tồn.
             var stockErrors = new List<string>();
-            foreach (var line in order.Lines.Where(l => !l.IsPromotion))
+            var requested   = new Dictionary<(int ProductId, int WarehouseId), int>();
+            foreach (var line in order.Lines)
             {
                 var product = await _productRepo.GetByIdTrackedAsync(line.ProductId, ct);
                 if (product is null || product.IsDepositProduct) continue; // "Đặt cọc" không phải hàng tồn kho thật
 
                 var availableQty = await _stockRepo.GetQuantityAsync(line.ProductId, line.WarehouseId!.Value, ct);
-                if (availableQty < line.Quantity)
-                    stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {line.Quantity}");
+                var key = (line.ProductId, line.WarehouseId!.Value);
+                var totalQty = requested.GetValueOrDefault(key) + line.Quantity;
+                requested[key] = totalQty;
+                if (availableQty < totalQty)
+                    stockErrors.Add($"• {product.Name}: kho có {availableQty}, cần {totalQty}");
             }
 
             // 2026-11-16: thiếu tồn KHÔNG còn throw — Ghi sổ không thực hiện được nhưng đơn vẫn được giữ ở
@@ -86,7 +90,7 @@ public class ConfirmSalesOrderUseCase : IConfirmSalesOrderUseCase
                 return heldDto;
             }
 
-            foreach (var line in order.Lines.Where(l => !l.IsPromotion))
+            foreach (var line in order.Lines)
             {
                 var product = await _productRepo.GetByIdTrackedAsync(line.ProductId, ct);
                 if (product is not null && product.IsDepositProduct)

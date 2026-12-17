@@ -8,6 +8,7 @@ namespace Lamour.Api.Controllers;
 [ApiController]
 [Route("api/v1/warehouse-receipts")]
 [Authorize]
+[Lamour.Api.Filters.BroadcastStockChanged]
 public class WarehouseReceiptsController : ControllerBase
 {
     private readonly IGetWarehouseReceiptsUseCase    _getAll;

@@ -15,8 +15,9 @@ namespace Lamour.Infrastructure.UseCases;
 // Đọc thẳng file "TỔNG HỢP TỒN KHO" xuất từ MISA:
 //   "Tên kho : Hàng Hóa (65 )"  ← dòng mở đầu 1 kho
 //   | Mã hàng | Tên hàng | ĐVT | Số lượng cuối kỳ | Giá trị |
-// Đưa tồn từng kho VỀ ĐÚNG số trong file tại ngày chốt: chỉ nhập phần còn thiếu (phiếu nhập kho
-// đã ghi sổ), nên nhập lại cùng file không bị cộng đôi; chứng từ sau ngày chốt được giữ nguyên.
+// Đưa tồn từng kho VỀ ĐÚNG số trong file tại ngày chốt (phiếu nhập kho đã ghi sổ): thiếu thì nhập
+// thêm, thừa thì điều chỉnh giảm (phiếu riêng, số lượng âm) — nhập lại cùng file không bị cộng đôi;
+// chứng từ sau ngày chốt được giữ nguyên.
 public class ImportOpeningStockUseCase : IImportOpeningStockUseCase
 {
     private const string WarehousePrefix = "ten kho";
@@ -74,7 +75,8 @@ public class ImportOpeningStockUseCase : IImportOpeningStockUseCase
                     cutoffDate.AddDays(1), new DateOnly(2999, 12, 31), [warehouse.Id], ct: ct))
                 .ToDictionary(i => i.ProductId, i => i.OpeningQty);
 
-            var lines = new List<CreateWarehouseReceiptLineDto>();
+            var lines     = new List<CreateWarehouseReceiptLineDto>();
+            var decreases = new List<CreateWarehouseReceiptLineDto>();
             var seen  = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var row in group)
@@ -114,16 +116,15 @@ public class ImportOpeningStockUseCase : IImportOpeningStockUseCase
                     DeltaQty      = delta,
                 });
 
-                if (delta < 0)
-                    result.Warnings.Add($"Mã {row.Code} ({warehouse.Name}): đang tồn {currentQty}, nhiều hơn file {row.Quantity} — không tự giảm.");
-                if (delta <= 0) continue;
+                if (delta == 0) continue;
 
                 // File có giá trị thì lấy đơn giá theo file, không thì theo giá vốn của hàng hóa.
                 var unitPrice = row.Value > 0 && row.Quantity > 0
                     ? Math.Round(row.Value / row.Quantity, 2)
                     : product.CostPrice;
 
-                lines.Add(new CreateWarehouseReceiptLineDto
+                // delta > 0: nhập thêm; delta < 0: điều chỉnh giảm (số lượng và thành tiền âm).
+                (delta > 0 ? lines : decreases).Add(new CreateWarehouseReceiptLineDto
                 {
                     ProductId     = product.Id,
                     WarehouseId   = warehouse.Id,
@@ -135,17 +136,25 @@ public class ImportOpeningStockUseCase : IImportOpeningStockUseCase
                 });
             }
 
-            if (lines.Count == 0) continue;
-
             var date = cutoffDate.ToDateTime(TimeOnly.MinValue);
-            receipts.Add((warehouse.Name, new CreateWarehouseReceiptRequestDto
-            {
-                ReceiptType    = (int)WarehouseReceiptType.Other,
-                AccountingDate = date,
-                DocumentDate   = date,
-                Description    = $"Tồn đầu kỳ - {warehouse.Name}",
-                Lines          = lines,
-            }));
+            if (lines.Count > 0)
+                receipts.Add((warehouse.Name, new CreateWarehouseReceiptRequestDto
+                {
+                    ReceiptType    = (int)WarehouseReceiptType.Other,
+                    AccountingDate = date,
+                    DocumentDate   = date,
+                    Description    = $"Tồn đầu kỳ - {warehouse.Name}",
+                    Lines          = lines,
+                }));
+            if (decreases.Count > 0)
+                receipts.Add((warehouse.Name, new CreateWarehouseReceiptRequestDto
+                {
+                    ReceiptType    = (int)WarehouseReceiptType.Other,
+                    AccountingDate = date,
+                    DocumentDate   = date,
+                    Description    = $"Điều chỉnh giảm tồn đầu kỳ - {warehouse.Name}",
+                    Lines          = decreases,
+                }));
         }
 
         if (!apply) return result;
